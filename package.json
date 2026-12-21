@@ -45,7 +45,8 @@
     "db:sync:prod": "cross-env NODE_ENV=production node dist/scripts/db-sync.js",
     "db:refresh": "npm run db:drop && npm run db:create && npm run db:sync && npm run db:seed",
     "db:refresh:prod": "npm run db:drop:prod && npm run db:create:prod && npm run db:sync:prod && npm run db:seed:prod",
-    "test:app-di": "node scripts/run-app-di-test.cjs"
+    "test:app-di": "node scripts/run-app-di-test.cjs",
+    "check:circular": "npm run build && madge --circular --extensions js dist/src"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.844.0",
@@ -118,6 +119,7 @@
     "eslint-config-prettier": "^9.0.0",
     "eslint-plugin-prettier": "^5.0.0",
     "jest": "^29.5.0",
+    "madge": "8.0.0",
     "prettier": "^3.0.0",
     "process": "^0.11.10",
     "run-script-webpack-plugin": "^0.2.2",
