@@ -609,19 +609,21 @@ export function ApiLeaveChallenge() {
       description: '탈퇴 성공',
       schema: {
         example: {
-          message: '챌린지에서 성공적으로 탈퇴했습니다.',
+          message: '챌린지에서 성공적으로 탈퇴하고 코인이 반환되었습니다.',
+          refundedCoins: 10,
+          currentCoin: 100,
         },
       },
     }),
     ApiResponse({
-      status: 403,
-      description: '이미 시작된 챌린지는 탈퇴 불가',
+      status: 400,
+      description:
+        '이미 시작된 챌린지(CHALLENGE_002) 또는 참여하지 않은 챌린지(CHALLENGE_007)',
       schema: {
         example: {
-          statusCode: 403,
-          errorCode: 'CHALLENGE_002',
-          message: '챌린지가 시작되어 나갈 수 없습니다.',
-          error: 'Forbidden',
+          success: false,
+          errorCode: 'CHALLENGE_007',
+          message: '참여하지 않은 챌린지입니다.',
         },
       },
     }),

@@ -372,37 +372,40 @@ export class ChallengeService {
     updateChallengeDto: UpdateChallengeDto,
     userUuid: string,
   ) {
-    const challenge = await this.challengeRepository.findOne({
-      where: { challengeUuid },
+    return this.challengeRepository.manager.transaction(async (manager) => {
+      const challenge = await manager.findOne(Challenge, {
+        where: { challengeUuid },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!challenge) {
+        CustomException.throw(
+          ErrorCode.CHALLENGE_NOT_FOUND,
+          '해당 아이디의 챌린지가 없습니다.',
+        );
+      }
+
+      if (challenge.creatorUuid !== userUuid) {
+        CustomException.throw(
+          ErrorCode.CHALLENGE_CANNOT_EDIT,
+          '챌린지를 수정할 권한이 없습니다.',
+        );
+      }
+
+      if (updateChallengeDto.banner) {
+        challenge.banner = updateChallengeDto.banner;
+      }
+      if (updateChallengeDto.profile) {
+        challenge.profile = updateChallengeDto.profile;
+      }
+
+      await manager.save(challenge);
+
+      return {
+        message: '챌린지 수정을 성공했습니다.',
+        challenge,
+      };
     });
-
-    if (!challenge) {
-      CustomException.throw(
-        ErrorCode.CHALLENGE_NOT_FOUND,
-        '해당 아이디의 챌린지가 없습니다.',
-      );
-    }
-
-    if (challenge.creatorUuid !== userUuid) {
-      CustomException.throw(
-        ErrorCode.CHALLENGE_CANNOT_EDIT,
-        '챌린지를 수정할 권한이 없습니다.',
-      );
-    }
-
-    if (updateChallengeDto.banner) {
-      challenge.banner = updateChallengeDto.banner;
-    }
-    if (updateChallengeDto.profile) {
-      challenge.profile = updateChallengeDto.profile;
-    }
-
-    await this.challengeRepository.save(challenge);
-
-    return {
-      message: '챌린지 수정을 성공했습니다.',
-      challenge,
-    };
   }
 
   /**
@@ -456,124 +459,137 @@ export class ChallengeService {
    * 챌린지 참여
    */
   async joinChallenge(challengeUuid: string, userUuid: string) {
-    // 1) 먼저 조회
-    const [challenge, user] = await Promise.all([
-      this.challengeRepository.findOne({ where: { challengeUuid } }),
-      this.userRepository.findOne({ where: { userUuid } }),
-    ]);
+    await this.challengeRepository.manager.transaction(
+      'READ COMMITTED',
+      async (manager) => {
+        const challenge = await manager.findOne(Challenge, {
+          where: { challengeUuid },
+          lock: { mode: 'pessimistic_write' },
+        });
 
-    // 2) 널 가드
-    if (!challenge) {
-      CustomException.throw(
-        ErrorCode.CHALLENGE_NOT_FOUND,
-        '해당 아이디의 챌린지가 없습니다.',
-      );
-    }
-    if (!user) {
-      CustomException.throw(
-        ErrorCode.USER_NOT_FOUND,
-        '사용자 정보를 찾을 수 없습니다.',
-      );
-    }
+        if (!challenge) {
+          CustomException.throw(
+            ErrorCode.CHALLENGE_NOT_FOUND,
+            '해당 아이디의 챌린지가 없습니다.',
+          );
+        }
+        const user = await manager.findOne(User, {
+          where: { userUuid },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!user) {
+          CustomException.throw(
+            ErrorCode.USER_NOT_FOUND,
+            '사용자 정보를 찾을 수 없습니다.',
+          );
+        }
 
-    // 3) 필드 유효성 가드
-    if (!challenge.startDate || !challenge.endDate) {
-      CustomException.throw(
-        ErrorCode.CHALLENGE_NOT_FOUND,
-        '챌린지 기간 정보가 없습니다.',
-      );
-    }
-    // participantUuid는 항상 배열 보장
-    challenge.participantUuid ??= [];
+        // 3) 필드 유효성 가드
+        if (!challenge.startDate || !challenge.endDate) {
+          CustomException.throw(
+            ErrorCode.CHALLENGE_NOT_FOUND,
+            '챌린지 기간 정보가 없습니다.',
+          );
+        }
+        // participantUuid는 항상 배열 보장
+        challenge.participantUuid ??= [];
 
-    // 4) 이제 안전하게 날짜 계산
-    const now = new Date();
-    const startDate = new Date(challenge.startDate);
-    const endDate = new Date(challenge.endDate);
+        // 4) 이제 안전하게 날짜 계산
+        const now = new Date();
+        const startDate = new Date(challenge.startDate);
+        const endDate = new Date(challenge.endDate);
 
-    // 5) 조건 체크
-    if (
-      challenge.gender !== GenderType.NONE &&
-      challenge.gender !== user.gender
-    ) {
-      CustomException.throw(
-        ErrorCode.GENDER_RESTRICTION_NOT_MET,
-        '성별 조건을 만족하지 않습니다.',
-      );
-    }
+        // 5) 조건 체크
+        if (
+          challenge.gender !== GenderType.NONE &&
+          challenge.gender !== user.gender
+        ) {
+          CustomException.throw(
+            ErrorCode.GENDER_RESTRICTION_NOT_MET,
+            '성별 조건을 만족하지 않습니다.',
+          );
+        }
 
-    if (!user.birthDate) {
-      CustomException.throw(
-        ErrorCode.USER_NOT_FOUND,
-        '사용자 생년월일 정보가 없습니다.',
-      );
-    }
-    const userAge = calculateAge(user.birthDate);
+        if (!user.birthDate) {
+          CustomException.throw(
+            ErrorCode.USER_NOT_FOUND,
+            '사용자 생년월일 정보가 없습니다.',
+          );
+        }
+        const userAge = calculateAge(user.birthDate);
 
-    // endAge가 null이면 startAge 이상만 체크
-    if (challenge.endAge == null) {
-      if (userAge < challenge.startAge) {
-        CustomException.throw(
-          ErrorCode.AGE_RESTRICTION_NOT_MET,
-          '참여 가능한 연령 조건을 만족하지 않습니다.',
+        // endAge가 null이면 startAge 이상만 체크
+        if (challenge.endAge == null) {
+          if (userAge < challenge.startAge) {
+            CustomException.throw(
+              ErrorCode.AGE_RESTRICTION_NOT_MET,
+              '참여 가능한 연령 조건을 만족하지 않습니다.',
+            );
+          }
+        } else {
+          if (!(challenge.startAge <= userAge && userAge <= challenge.endAge)) {
+            CustomException.throw(
+              ErrorCode.AGE_RESTRICTION_NOT_MET,
+              '참여 가능한 연령 조건을 만족하지 않습니다.',
+            );
+          }
+        }
+
+        if (
+          challenge.maxMember != null &&
+          challenge.participantUuid.length >= challenge.maxMember
+        ) {
+          CustomException.throw(
+            ErrorCode.CHALLENGE_FULL,
+            '정원이 다 찼습니다.',
+          );
+        }
+
+        if (challenge.participantUuid.includes(userUuid)) {
+          CustomException.throw(
+            ErrorCode.ALREADY_JOINED_CHALLENGE,
+            '이미 참가한 챌린지 입니다.',
+          );
+        }
+
+        if (user.coins == null || challenge.coinAmount == null) {
+          CustomException.throw(
+            ErrorCode.COIN_TRANSACTION_FAILED,
+            '코인 정보가 올바르지 않습니다.',
+          );
+        }
+        if (user.coins < challenge.coinAmount) {
+          CustomException.throw(
+            ErrorCode.INSUFFICIENT_COINS,
+            '챌린지에 참여할 코인이 부족합니다.',
+          );
+        }
+
+        if (endDate.getTime() < now.getTime()) {
+          CustomException.throw(
+            ErrorCode.CHALLENGE_ALREADY_FINISHED,
+            '이미 종료된 챌린지 입니다.',
+          );
+        }
+        // 이미 시작되었으면 막는 정책이면 <= 로
+        if (startDate.getTime() <= now.getTime()) {
+          CustomException.throw(
+            ErrorCode.CHALLENGE_ALREADY_STARTED,
+            '이미 시작된 챌린지입니다.',
+          );
+        }
+
+        await manager.update(Challenge, challenge.id, {
+          participantUuid: [...challenge.participantUuid, userUuid],
+        });
+        await manager.decrement(
+          User,
+          { id: user.id },
+          'coins',
+          challenge.coinAmount,
         );
-      }
-    } else {
-      if (!(challenge.startAge <= userAge && userAge <= challenge.endAge)) {
-        CustomException.throw(
-          ErrorCode.AGE_RESTRICTION_NOT_MET,
-          '참여 가능한 연령 조건을 만족하지 않습니다.',
-        );
-      }
-    }
-
-    if (
-      challenge.maxMember != null &&
-      challenge.participantUuid.length >= challenge.maxMember
-    ) {
-      CustomException.throw(ErrorCode.CHALLENGE_FULL, '정원이 다 찼습니다.');
-    }
-
-    if (challenge.participantUuid.includes(userUuid)) {
-      CustomException.throw(
-        ErrorCode.ALREADY_JOINED_CHALLENGE,
-        '이미 참가한 챌린지 입니다.',
-      );
-    }
-
-    if (user.coins == null || challenge.coinAmount == null) {
-      CustomException.throw(
-        ErrorCode.COIN_TRANSACTION_FAILED,
-        '코인 정보가 올바르지 않습니다.',
-      );
-    }
-    if (user.coins < challenge.coinAmount) {
-      CustomException.throw(
-        ErrorCode.INSUFFICIENT_COINS,
-        '챌린지에 참여할 코인이 부족합니다.',
-      );
-    }
-
-    if (endDate.getTime() < now.getTime()) {
-      CustomException.throw(
-        ErrorCode.CHALLENGE_ALREADY_FINISHED,
-        '이미 종료된 챌린지 입니다.',
-      );
-    }
-    // 이미 시작되었으면 막는 정책이면 <= 로
-    if (startDate.getTime() <= now.getTime()) {
-      CustomException.throw(
-        ErrorCode.CHALLENGE_ALREADY_STARTED,
-        '이미 시작된 챌린지입니다.',
-      );
-    }
-
-    // 6) 상태 변경 (동시성 고려: 실제 운영이면 트랜잭션+락 권장)
-    user.coins -= challenge.coinAmount;
-    challenge.participantUuid.push(userUuid);
-
-    await this.challengeRepository.save(challenge);
-    await this.userRepository.save(user);
+      },
+    );
 
     try {
       await this.chatService.addParticipantToChallengeRoom(
@@ -663,49 +679,62 @@ export class ChallengeService {
    * 챌린지 탈퇴
    */
   async leaveChallenge(challengeUuid: string, userUuid: string) {
-    const challenge = await this.challengeRepository.findOne({
-      where: { challengeUuid },
-    });
+    // 참여자 배열 목록에 해당 참여자가 없어도 오류가 발생하지 않고 코인 환불까지 진행된다
+    // 참여 여부 검사 + 탈퇴 및 환불을 같은 트랜잭션 안에서 처리하기
+    const { refundedCoins, currentCoin } =
+      await this.challengeRepository.manager.transaction(
+        'READ COMMITTED',
+        async (manager) => {
+          const challenge = await manager.findOne(Challenge, {
+            where: { challengeUuid },
+            lock: { mode: 'pessimistic_write' },
+          });
 
-    if (!challenge) {
-      CustomException.throw(
-        ErrorCode.CHALLENGE_NOT_FOUND,
-        '해당 아이디의 챌린지가 없습니다.',
+          if (!challenge) {
+            CustomException.throw(
+              ErrorCode.CHALLENGE_NOT_FOUND,
+              '해당 아이디의 챌린지가 없습니다.',
+            );
+          }
+
+          if (challenge.isStarted) {
+            CustomException.throw(
+              ErrorCode.CHALLENGE_ALREADY_STARTED,
+              '챌린지가 시작되어 나갈 수 없습니다.',
+            );
+          }
+
+          if (!challenge.participantUuid.includes(userUuid)) {
+            CustomException.throw(ErrorCode.NOT_JOINED_CHALLENGE);
+          }
+
+          const refundedCoins = challenge.coinAmount;
+          await manager.update(Challenge, challenge.id, {
+            participantUuid: challenge.participantUuid.filter(
+              (uuid) => uuid !== userUuid,
+            ),
+          });
+
+          const refund = await manager.increment(
+            User,
+            { userUuid },
+            'coins',
+            refundedCoins,
+          );
+          if (refund.affected !== 1) {
+            CustomException.throw(
+              ErrorCode.USER_NOT_FOUND,
+              '해당 유저가 존재하지 않습니다.',
+            );
+          }
+
+          const { coins: currentCoin } = await manager.findOneOrFail(User, {
+            where: { userUuid },
+            select: { coins: true },
+          });
+          return { refundedCoins, currentCoin };
+        },
       );
-    }
-
-    if (challenge.isStarted) {
-      CustomException.throw(
-        ErrorCode.CHALLENGE_ALREADY_STARTED,
-        '챌린지가 시작되어 나갈 수 없습니다.',
-      );
-    }
-
-    // 유저 정보 조회
-    const user = await this.userRepository.findOne({
-      where: { userUuid },
-    });
-
-    if (!user) {
-      CustomException.throw(
-        ErrorCode.USER_NOT_FOUND,
-        '해당 유저가 존재하지 않습니다.',
-      );
-    }
-
-    // 참여자 배열에서 제거
-    challenge.participantUuid = challenge.participantUuid.filter(
-      (uuid) => uuid !== userUuid,
-    );
-
-    // 코인 반환
-    user.coins += challenge.coinAmount;
-
-    // DB 저장
-    await Promise.all([
-      this.challengeRepository.save(challenge),
-      this.userRepository.save(user),
-    ]);
 
     // 채팅방 퇴장 처리
     try {
@@ -719,8 +748,8 @@ export class ChallengeService {
 
     return {
       message: '챌린지에서 성공적으로 탈퇴하고 코인이 반환되었습니다.',
-      refundedCoins: challenge.coinAmount,
-      currentCoin: user.coins,
+      refundedCoins,
+      currentCoin,
     };
   }
 
@@ -842,8 +871,7 @@ export class ChallengeService {
     });
 
     for (const challenge of startingChallenges) {
-      challenge.isStarted = true;
-      await this.challengeRepository.save(challenge);
+      await this.challengeRepository.update(challenge.id, { isStarted: true });
 
       // 참여자들에게 챌린지 시작 알림 발송
       if (challenge.participantUuid && challenge.participantUuid.length > 0) {
@@ -915,10 +943,10 @@ export class ChallengeService {
       }
 
       // 챌린지 업데이트
-      challenge.successParticipantsUuid = successParticipants;
-      challenge.isFinished = true;
-
-      await this.challengeRepository.save(challenge);
+      await this.challengeRepository.update(challenge.id, {
+        successParticipantsUuid: successParticipants,
+        isFinished: true,
+      });
 
       // 참여자들에게 챌린지 종료 알림 발송
       if (challenge.participantUuid && challenge.participantUuid.length > 0) {
