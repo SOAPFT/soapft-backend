@@ -445,24 +445,27 @@ export class BoService {
 
   // === 챌린지 수정/삭제 ===
   async updateChallenge(challengeUuid: string, updateData: any) {
-    const challenge = await this.challengeRepository.findOne({
-      where: { challengeUuid },
+    return this.challengeRepository.manager.transaction(async (manager) => {
+      const challenge = await manager.findOne(Challenge, {
+        where: { challengeUuid },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!challenge) {
+        throw new Error('챌린지를 찾을 수 없습니다.');
+      }
+
+      Object.assign(challenge, updateData);
+      challenge.updatedAt = new Date();
+
+      const updatedChallenge = await manager.save(challenge);
+
+      return {
+        success: true,
+        message: '챌린지가 수정되었습니다.',
+        challenge: updatedChallenge,
+      };
     });
-
-    if (!challenge) {
-      throw new Error('챌린지를 찾을 수 없습니다.');
-    }
-
-    Object.assign(challenge, updateData);
-    challenge.updatedAt = new Date();
-
-    const updatedChallenge = await this.challengeRepository.save(challenge);
-
-    return {
-      success: true,
-      message: '챌린지가 수정되었습니다.',
-      challenge: updatedChallenge,
-    };
   }
 
   async deleteChallenge(challengeUuid: string) {
