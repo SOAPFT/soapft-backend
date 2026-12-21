@@ -7,7 +7,6 @@ import { MissionParticipation } from '@/entities/mission-participation.entity';
 import { Mission } from '@/entities/mission.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ChatModule } from '../chat/chat.module';
-import { forwardRef } from '@nestjs/common';
 import { ChallengeService } from './challenge.service';
 import { NotificationsModule } from '../notifications/notifications.module';
 
@@ -20,7 +19,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
       MissionParticipation,
       Mission,
     ]),
-    forwardRef(() => ChatModule),
+    ChatModule,
     NotificationsModule,
   ],
   controllers: [ChallengeController],
