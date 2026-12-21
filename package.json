@@ -44,7 +44,8 @@
     "db:sync": "cross-env NODE_ENV=development ts-node -r tsconfig-paths/register ./scripts/db-sync.ts",
     "db:sync:prod": "cross-env NODE_ENV=production node dist/scripts/db-sync.js",
     "db:refresh": "npm run db:drop && npm run db:create && npm run db:sync && npm run db:seed",
-    "db:refresh:prod": "npm run db:drop:prod && npm run db:create:prod && npm run db:sync:prod && npm run db:seed:prod"
+    "db:refresh:prod": "npm run db:drop:prod && npm run db:create:prod && npm run db:sync:prod && npm run db:seed:prod",
+    "test:app-di": "node scripts/run-app-di-test.cjs"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.844.0",
