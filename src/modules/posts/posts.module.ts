@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { PostsService } from './posts.service';
 import { PostsController } from './posts.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -28,7 +28,7 @@ import { ChatbotModule } from '../chatbot/chatbot.module';
       ImageVerification,
       Challenge,
     ]),
-    forwardRef(() => LikesModule),
+    LikesModule,
     AiModule,
     UploadsModule,
     S3Module,
