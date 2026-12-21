@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { Auth } from '@/entities/auth.entity';
@@ -10,7 +10,6 @@ import { JwtModule } from '@nestjs/jwt';
 import { JwtStrategy } from './strategy/jwt.strategy';
 import { ConfigModule } from '@nestjs/config';
 import { Post } from '@/entities/post.entity';
-import { UsersModule } from '@/modules/users/users.module';
 import { Friendship } from '@/entities/friendship.entity';
 
 @Module({
@@ -19,7 +18,6 @@ import { Friendship } from '@/entities/friendship.entity';
     TypeOrmModule.forFeature([Auth, User, Post, Friendship]),
     PassportModule,
     JwtModule.register({}),
-    forwardRef(() => UsersModule),
   ],
   controllers: [AuthController],
   providers: [AuthService, UsersService, JwtStrategy],
