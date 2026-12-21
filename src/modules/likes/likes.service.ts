@@ -1,10 +1,9 @@
-import { Injectable, Inject, forwardRef } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Like } from '@/entities/like.entity';
 import { Post } from '@/entities/post.entity';
 import { User } from '@/entities/user.entity';
-import { UsersService } from '../users/users.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CustomException } from '@/utils/custom-exception';
 import { ErrorCode } from '@/types/error-code.enum';
@@ -18,8 +17,6 @@ export class LikesService {
     private postRepository: Repository<Post>,
     @InjectRepository(User)
     private userRepository: Repository<User>,
-    @Inject(forwardRef(() => UsersService))
-    private userService: UsersService,
     private notificationsService: NotificationsService,
   ) {}
 

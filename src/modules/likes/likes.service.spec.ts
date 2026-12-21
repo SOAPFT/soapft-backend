@@ -4,7 +4,6 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Like } from '@/entities/like.entity';
 import { Post } from '@/entities/post.entity';
 import { User } from '@/entities/user.entity';
-import { UsersService } from '../users/users.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Repository } from 'typeorm';
 
@@ -13,7 +12,6 @@ describe('LikesService', () => {
   let likeRepository: jest.Mocked<Repository<Like>>;
   let postRepository: jest.Mocked<Repository<Post>>;
   let userRepository: jest.Mocked<Repository<User>>;
-  let usersService: jest.Mocked<UsersService>;
   let notificationsService: jest.Mocked<NotificationsService>;
 
   beforeEach(async () => {
@@ -43,12 +41,6 @@ describe('LikesService', () => {
           },
         },
         {
-          provide: UsersService,
-          useValue: {
-            checkUserExists: jest.fn(),
-          },
-        },
-        {
           provide: NotificationsService,
           useValue: {
             createNotification: jest.fn(),
@@ -61,7 +53,6 @@ describe('LikesService', () => {
     likeRepository = module.get(getRepositoryToken(Like));
     postRepository = module.get(getRepositoryToken(Post));
     userRepository = module.get(getRepositoryToken(User));
-    usersService = module.get(UsersService);
     notificationsService = module.get(NotificationsService);
   });
 
