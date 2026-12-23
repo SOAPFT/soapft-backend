@@ -10,9 +10,6 @@ import { ImageVerification } from '@/entities/image-verification.entity';
 import { Challenge } from '@/entities/challenge.entity';
 import { Repository } from 'typeorm';
 import { LikesService } from '@/modules/likes/likes.service';
-import { CommentsService } from '../comments/comments.service';
-import { ChallengeService } from '../challenges/challenge.service';
-import { UsersService } from '../users/users.service';
 import { AiService } from '../ai/ai.service';
 import { S3Service } from '../s3/s3.service';
 import { SqsService } from '../sqs/sqs.service';
@@ -35,9 +32,6 @@ describe('PostsService', () => {
   let imageVerificationRepository: jest.Mocked<Repository<ImageVerification>>;
   let challengeRepository: jest.Mocked<Repository<Challenge>>;
   let likesService: jest.Mocked<LikesService>;
-  let commentsService: jest.Mocked<CommentsService>;
-  let challengeService: jest.Mocked<ChallengeService>;
-  let usersService: jest.Mocked<UsersService>;
   let aiService: jest.Mocked<AiService>;
   let s3Service: jest.Mocked<S3Service>;
   let sqsService: jest.Mocked<SqsService>;
@@ -147,18 +141,6 @@ describe('PostsService', () => {
           },
         },
         {
-          provide: CommentsService,
-          useValue: {},
-        },
-        {
-          provide: ChallengeService,
-          useValue: {},
-        },
-        {
-          provide: UsersService,
-          useValue: {},
-        },
-        {
           provide: AiService,
           useValue: {},
         },
@@ -203,9 +185,6 @@ describe('PostsService', () => {
     );
     challengeRepository = module.get(getRepositoryToken(Challenge));
     likesService = module.get(LikesService);
-    commentsService = module.get(CommentsService);
-    challengeService = module.get(ChallengeService);
-    usersService = module.get(UsersService);
     aiService = module.get(AiService);
     s3Service = module.get(S3Service);
     sqsService = module.get(SqsService);

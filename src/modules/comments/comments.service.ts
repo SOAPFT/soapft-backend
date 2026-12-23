@@ -6,7 +6,6 @@ import { UpdateCommentDto } from './dto/update-comment.dto';
 import { Comment } from '@/entities/comment.entity';
 import { Post } from '@/entities/post.entity';
 import { User } from '@/entities/user.entity';
-import { UsersService } from '../users/users.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CustomException } from '@/utils/custom-exception';
 import { ErrorCode } from '@/types/error-code.enum';
@@ -20,7 +19,6 @@ export class CommentsService {
     private postRepository: Repository<Post>,
     @InjectRepository(User)
     private userRepository: Repository<User>,
-    private userService: UsersService,
     private notificationsService: NotificationsService,
   ) {}
 
