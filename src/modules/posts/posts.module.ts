@@ -14,6 +14,7 @@ import { Challenge } from '@/entities/challenge.entity';
 import { UploadsModule } from '../uploads/uploads.module';
 import { S3Module } from '../s3/s3.module';
 import { JwtModule } from '@nestjs/jwt';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { SqsModule } from '../sqs/sqs.module';
 import { ChatbotModule } from '../chatbot/chatbot.module';
 
@@ -34,9 +35,13 @@ import { ChatbotModule } from '../chatbot/chatbot.module';
     S3Module,
     SqsModule,
     ChatbotModule,
-    JwtModule.register({
-      secret: process.env.JWT_SECRET || 'your-secret-key',
-      signOptions: { expiresIn: '1h' },
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        secret: config.getOrThrow<string>('JWT_SECRET'),
+        signOptions: { expiresIn: '1h' },
+      }),
     }),
   ],
   controllers: [PostsController],
